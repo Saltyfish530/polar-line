@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>圆的极点极线 — 圆 / 椭圆 · 切线演示</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 20px;
+    background: #1a1a2e;
+    color: #e8e8f0;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    user-select: none; -webkit-user-select: none;
+    overflow-x: hidden;
+  }
+  h2 { margin: 0 0 8px; font-weight: 500; font-size: 20px; }
+  .sub { color: #8a8ab0; font-size: 13px; margin-bottom: 15px; text-align: center; max-width: 650px; line-height: 1.5; }
+  .wx-tip { display: none; background: #2a2a4a; color: #f9c74f; padding: 8px 12px; border-radius: 6px; font-size: 12px; margin-bottom: 10px; text-align: center; max-width: 90vw; }
+  canvas { background: #16213e; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.5); display: block; max-width: 100%; height: auto; cursor: grab; touch-action: none; }
+  canvas:active { cursor: grabbing; }
+  .controls { margin-top: 15px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; justify-content: center; }
+  .control-group { display: flex; flex-direction: column; align-items: center; gap: 5px; background: rgba(255,255,255,0.05); padding: 8px 12px; border-radius: 6px; }
+  .control-group label { font-size: 12px; color: #b0b0d0; display: flex; gap: 8px; justify-content: space-between; width: 100%; }
+  input[type=range] { width: 160px; accent-color: #e94560; cursor: pointer; }
+  button { background: #e94560; color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; font-size: 14px; height: fit-content; align-self: flex-end; }
+  .legend { margin-top: 15px; display: flex; gap: 15px; flex-wrap: wrap; font-size: 12px; color: #9a9ac0; justify-content: center; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+  .eq-box { margin-top: 12px; padding: 10px 16px; background: rgba(255,255,255,0.04); border-radius: 8px; font-family: 'Consolas', 'Monaco', monospace; font-size: 13px; color: #c0c0e0; text-align: center; line-height: 1.7; max-width: 90vw; overflow-x: auto; }
+  .eq-box .hl { color: #7b8cff; }
+  .eq-box .hl3 { color: #e94560; }
+  .author { margin-top: 18px; color: #6a6a8a; font-size: 12px; letter-spacing: 1px; }
+  @media (max-width: 560px) {
+    body { padding: 10px 6px 16px; }
+    h2 { font-size: 17px; }
+    .sub { font-size: 12px; margin-bottom: 10px; }
+    .controls { gap: 8px; margin-top: 10px; }
+    .control-group { padding: 6px 8px; }
+    .control-group label { font-size: 11px; }
+    input[type=range] { width: 116px; }
+    button { padding: 8px 14px; font-size: 13px; }
+    .legend { gap: 6px 12px; font-size: 11px; margin-top: 10px; }
+    .eq-box { font-size: 11px; padding: 8px 10px; }
+  }
+</style>
+</head>
+<body>
+<h2>圆的极点极线 — 圆 / 椭圆 · 切线演示</h2>
+<div class="sub">拖拽红点 P 移动极点；把离心率 e 调大就变成椭圆。两条割线都到极限时，显示两条切线与两切点的连线（切点弦，也就是极线）。</div>
+<div class="wx-tip" id="wxTip">⚠️ 微信内如显示不全，请点右上角「···」→「在浏览器打开」</div>
+<canvas id="cv" width="800" height="600"></canvas>
+<div class="eq-box" id="eqBox">
+  <div>P = (<span class="hl3" id="pxVal">—</span>, <span class="hl3" id="pyVal">—</span>)</div>
+  <div id="eqLine">极线方程：—</div>
+</div>
+<div class="controls">
+  <div class="control-group">
+    <label>左侧割线角度 <span id="val1">30.00°</span></label>
+    <input type="range" id="slider1" min="0" max="180" value="30" step="0.01">
+  </div>
+  <div class="control-group">
+    <label>右侧割线角度 <span id="val2">30.00°</span></label>
+    <input type="range" id="slider2" min="0" max="180" value="30" step="0.01">
+  </div>
+  <div class="control-group">
+    <label>椭圆离心率 e <span id="valEcc">0.00</span></label>
+    <input type="range" id="sliderEcc" min="0" max="0.9" value="0" step="0.01">
+  </div>
+  <div class="control-group">
+    <label>图像变焦 <span id="valZoom">100%</span></label>
+    <input type="range" id="sliderZoom" min="50" max="300" value="100" step="10">
+  </div>
+  <button id="btn">▶ 自动演示</button>
+</div>
+<div class="legend">
+  <span><i class="dot" style="background:#e94560"></i>点 P</span>
+  <span><i class="dot" style="background:#f9c74f"></i>交点 / 切点弦</span>
+  <span><i class="dot" style="background:#7b8cff"></i>极线</span>
+  <span><i class="dot" style="background:#ff9f43"></i>M (AB ∩ CD)</span>
+  <span><i class="dot" style="background:#c77dff"></i>N (AC ∩ BD)</span>
+  <span><i class="dot" style="background:#00d2d3"></i>K (AD ∩ BC)</span>
+</div>
+<div class="author">作者：Saltyfish</div>
+
+<script>
+// ===== 3-A: 变量与核心几何 =====
+(function() {
+  'use strict';
+  if (/MicroMessenger/i.test(navigator.userAgent)) {
+    var tip = document.getElementById('wxTip');
+    if (tip) tip.style.display = 'block';
+  }
+
+  var canvas = document.getElementById('cv');
+  var ctx = canvas.getContext('2d');
+  var W = 800, H = 600, DPR = 1;
+  var O = { x: 400, y: 300 };
+  var semiA = 150, semiB = 150, ecc = 0;
+  var P = { x: 650, y: 300 };
+  var isDragging = false;
+  var dOP = 0, polar = null, tanLeft = null, tanRight = null;
+  var pOutside = false, maxLeftDeg = 180, maxRightDeg = 180;
+  var ang1 = 30, ang2 = 30, zoom = 1.0;
+
+  var slider1 = document.getElementById('slider1');
+  var slider2 = document.getElementById('slider2');
+  var sliderZoom = document.getElementById('sliderZoom');
+  var sliderEcc = document.getElementById('sliderEcc');
+  var val1 = document.getElementById('val1');
+  var val2 = document.getElementById('val2');
+  var valZoom = document.getElementById('valZoom');
+  var valEcc = document.getElementById('valEcc');
+  var eqPx = document.getElementById('pxVal');
+  var eqPy = document.getElementById('pyVal');
+  var eqLine = document.getElementById('eqLine');
+
+  function angleDiff(a, b) {
+    var d = a - b;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d <= -Math.PI) d += Math.PI * 2;
+    return d;
+  }
+
+  function updateGeometry() {
+    semiB = semiA * Math.sqrt(Math.max(0, 1 - ecc * ecc));
+    dOP = Math.hypot(P.x - O.x, P.y - O.y);
+    if (dOP < 1) { P.x = O.x + 1; P.y = O.y; dOP = 1; }
+    var ux = P.x - O.x, uy = P.y - O.y;
+    var a2 = semiA * semiA, b2 = semiB * semiB;
+    pOutside = (ux * ux / a2 + uy * uy / b2) > 1 + 1e-9;
+    var nx = ux / a2, ny = uy / b2;
+    var n2 = nx * nx + ny * ny;
+    polar = null; tanLeft = null; tanRight = null;
+    maxLeftDeg = 180; maxRightDeg = 180;
+
+    if (n2 > 1e-12) {
+      var qx = O.x + nx / n2, qy = O.y + ny / n2;
+      var nl = Math.sqrt(n2);
+      var pdx = -ny / nl, pdy = nx / nl;
+      polar = { x: qx, y: qy, dx: pdx, dy: pdy };
+
+      if (pOutside) {
+        var Aq = pdx * pdx / a2 + pdy * pdy / b2;
+        var Bq = 2 * ((qx - O.x) * pdx / a2 + (qy - O.y) * pdy / b2);
+        var Cq = (qx - O.x) * (qx - O.x) / a2 + (qy - O.y) * (qy - O.y) / b2 - 1;
+        var dq = Bq * Bq - 4 * Aq * Cq;
+        if (dq < 0) dq = 0;
+        var sq = Math.sqrt(dq);
+        var s1 = (-Bq - sq) / (2 * Aq);
+        var s2 = (-Bq + sq) / (2 * Aq);
+        var t1 = { x: qx + s1 * pdx, y: qy + s1 * pdy };
+        var t2 = { x: qx + s2 * pdx, y: qy + s2 * pdy };
+        var baseAngle = Math.atan2(O.y - P.y, O.x - P.x);
+        var d1 = angleDiff(Math.atan2(t1.y - P.y, t1.x - P.x), baseAngle);
+        var d2 = angleDiff(Math.atan2(t2.y - P.y, t2.x - P.x), baseAngle);
+        if (d1 <= 0 && d2 >= 0) {
+          tanLeft = t1; tanRight = t2;
+          maxLeftDeg = -d1 * 180 / Math.PI;
+          maxRightDeg = d2 * 180 / Math.PI;
+        } else if (d2 <= 0 && d1 >= 0) {
+          tanLeft = t2; tanRight = t1;
+          maxLeftDeg = -d2 * 180 / Math.PI;
+          maxRightDeg = d1 * 180 / Math.PI;
+        } else {
+          if (d1 < d2) { tanLeft = t1; tanRight = t2; }
+          else { tanLeft = t2; tanRight = t1; }
+          maxLeftDeg = Math.max(-d1, -d2) * 180 / Math.PI;
+          maxRightDeg = Math.max(d1, d2) * 180 / Math.PI;
+        }
+      }
+    }
+
+    if (ang1 > maxLeftDeg) { ang1 = maxLeftDeg; slider1.value = ang1; val1.textContent = ang1.toFixed(2) + '°'; }
+    if (ang2 > maxRightDeg) { ang2 = maxRightDeg; slider2.value = ang2; val2.textContent = ang2.toFixed(2) + '°'; }
+
+    var Px = P.x - O.x, Py = P.y - O.y;
+    eqPx.textContent = Px.toFixed(1);
+    eqPy.textContent = Py.toFixed(1);
+    if (Math.abs(ecc) < 1e-6) {
+      var R = semiA;
+      eqLine.innerHTML = '极线方程（圆）：<span class="hl">(' + Px.toFixed(1) + ')·x + (' + Py.toFixed(1) + ')·y = ' + (R * R).toFixed(1) + '</span>';
+    } else {
+      eqLine.innerHTML = '极线方程（椭圆）：<span class="hl">x·(' + Px.toFixed(1) + ')/' + (semiA * semiA).toFixed(1) + ' + y·(' + Py.toFixed(1) + ')/' + (semiB * semiB).toFixed(1) + ' = 1</span>';
+    }
+
+    var px1 = 0, py1 = 0, px2 = 0, py2 = 0;
+    if (polar) {
+      var len = 2000;
+      px1 = polar.x - polar.dx * len; py1 = polar.y - polar.dy * len;
+      px2 = polar.x + polar.dx * len; py2 = polar.y + polar.dy * len;
+    }
+    return { px1: px1, py1: py1, px2: px2, py2: py2 };
+  }
+// ===== 3-B: 布局与交互 =====
+function layout(keepP) {
+  var vw = (document.documentElement && document.documentElement.clientWidth) || window.innerWidth || 800;
+  var vh = window.innerHeight || 700;
+  var pad = vw <= 560 ? 14 : 42;
+  var availW = vw - pad;
+  if (availW > 960) availW = 960;
+  if (availW < 240) availW = Math.max(200, vw - pad);
+  var availH = vh - 320;
+  if (availH < 220) availH = 220;
+  var newW = Math.round(availW);
+  var newH = Math.round(Math.max(200, Math.min(availW * 0.78, availH)));
+  var oldO = { x: O.x, y: O.y };
+  var oldA = semiA;
+  W = newW; H = newH;
+  try {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    if (!isFinite(DPR) || DPR <= 0) DPR = 1;
+  } catch (e) { DPR = 1; }
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  canvas.width = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  O = { x: W / 2, y: H * 0.5 };
+  semiA = Math.max(36, Math.min(W * 0.26, H * 0.32));
+  if (keepP && oldA > 0) {
+    var dx = P.x - oldO.x, dy = P.y - oldO.y;
+    var d = Math.hypot(dx, dy);
+    if (d < 1e-6) { dx = 1; dy = 0; d = 1; }
+    var ratio = d / oldA;
+    P = { x: O.x + dx / d * ratio * semiA, y: O.y + dy / d * ratio * semiA };
+  } else {
+    P = { x: O.x + semiA * 1.6, y: O.y };
+  }
+  updateGeometry();
+}
+
+var resizeTimer = null;
+function onResize() {
+  if (resizeTimer) clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(function() { resizeTimer = null; layout(true); draw(); }, 150);
+}
+window.addEventListener('resize', onResize);
+window.addEventListener('orientationchange', onResize);
+
+var isAnimating = false, animStartTime = 0;
+var btn = document.getElementById('btn');
+function updateBtn() {
+  if (btn) {
+    btn.textContent = isAnimating ? '⏸ 暂停' : '▶ 自动演示';
+    btn.style.background = isAnimating ? '#444' : '#e94560';
+  }
+}
+
+function getMousePos(evt) {
+  var rect = canvas.getBoundingClientRect();
+  var clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+  var clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+  var cssX = (clientX - rect.left) * (W / rect.width);
+  var cssY = (clientY - rect.top) * (H / rect.height);
+  return { x: (cssX - W / 2) / zoom + W / 2, y: (cssY - H / 2) / zoom + H / 2 };
+}
+
+function handleDown(evt) {
+  var pos = getMousePos(evt);
+  if (Math.hypot(pos.x - P.x, pos.y - P.y) < 30 / zoom) {
+    isDragging = true; isAnimating = false; updateBtn(); evt.preventDefault();
+  }
+}
+function handleMove(evt) {
+  if (!isDragging) return;
+  var pos = getMousePos(evt);
+  P.x = pos.x; P.y = pos.y;
+  updateGeometry(); draw(); evt.preventDefault();
+}
+function handleUp() { isDragging = false; }
+
+canvas.addEventListener('mousedown', handleDown);
+canvas.addEventListener('mousemove', handleMove);
+canvas.addEventListener('mouseup', handleUp);
+canvas.addEventListener('mouseleave', handleUp);
+try {
+  canvas.addEventListener('touchstart', handleDown, { passive: false });
+  canvas.addEventListener('touchmove', handleMove, { passive: false });
+} catch (e) {
+  canvas.addEventListener('touchstart', handleDown, false);
+  canvas.addEventListener('touchmove', handleMove, false);
+}
+canvas.addEventListener('touchend', handleUp, false);
+canvas.addEventListener('touchcancel', handleUp, false);
+
+slider1.addEventListener('input', function(e) {
+  var rawVal = parseFloat(e.target.value);
+  ang1 = (rawVal > maxLeftDeg) ? maxLeftDeg : rawVal;
+  if (rawVal > maxLeftDeg) slider1.value = ang1;
+  val1.textContent = ang1.toFixed(2) + '°';
+  isAnimating = false; updateBtn(); draw();
+});
+slider2.addEventListener('input', function(e) {
+  var rawVal = parseFloat(e.target.value);
+  ang2 = (rawVal > maxRightDeg) ? maxRightDeg : rawVal;
+  if (rawVal > maxRightDeg) slider2.value = ang2;
+  val2.textContent = ang2.toFixed(2) + '°';
+  isAnimating = false; updateBtn(); draw();
+});
+sliderZoom.addEventListener('input', function(e) {
+  zoom = parseFloat(e.target.value) / 100;
+  valZoom.textContent = e.target.value + '%';
+  draw();
+});
+sliderEcc.addEventListener('input', function(e) {
+  ecc = parseFloat(e.target.value);
+  valEcc.textContent = ecc.toFixed(2);
+  isAnimating = false; updateBtn(); updateGeometry(); draw();
+});
+btn.addEventListener('click', function() {
+  isAnimating = !isAnimating; updateBtn();
+  if (isAnimating) { animStartTime = performance.now(); requestAnimationFrame(animate); }
+});
+
+function getIntersections(px, py, dx, dy) {
+  var fx = px - O.x, fy = py - O.y;
+  var a2 = semiA * semiA, b2 = semiB * semiB;
+  var a = dx * dx / a2 + dy * dy / b2;
+  var b = 2 * (fx * dx / a2 + fy * dy / b2);
+  var c = fx * fx / a2 + fy * fy / b2 - 1;
+  var delta = b * b - 4 * a * c;
+  if (delta < 0) return null;
+  var sq = Math.sqrt(delta);
+  var t1 = (-b - sq) / (2 * a);
+  var t2 = (-b + sq) / (2 * a);
+  var pt1 = { x: px + t1 * dx, y: py + t1 * dy, t: t1 };
+  var pt2 = { x: px + t2 * dx, y: py + t2 * dy, t: t2 };
+  return pt1.t > pt2.t ? [pt1, pt2] : [pt2, pt1];
+}
+function tangentDirAt(u) {
+  var rx = u.x - O.x, ry = u.y - O.y;
+  var nx = rx / (semiA * semiA), ny = ry / (semiB * semiB);
+  var nl = Math.hypot(nx, ny);
+  if (nl < 1e-12) return null;
+  return { dx: -ny / nl, dy: nx / nl };
+}
+function makeLine(u, v) {
+  if (!u || !v) return null;
+  var dx = v.x - u.x, dy = v.y - u.y;
+  var len = Math.hypot(dx, dy);
+  if (len < 1e-4) {
+    var td = tangentDirAt(u);
+    if (!td) return null;
+    return { x: u.x, y: u.y, dx: td.dx, dy: td.dy };
+  }
+  return { x: u.x, y: u.y, dx: dx / len, dy: dy / len };
+}
+function lineIntersect(l1, l2) {
+  if (!l1 || !l2) return null;
+  var den = l1.dx * l2.dy - l1.dy * l2.dx;
+  if (Math.abs(den) < 1e-6) return null;
+  var t = ((l2.x - l1.x) * l2.dy - (l2.y - l1.y) * l2.dx) / den;
+  var p = { x: l1.x + t * l1.dx, y: l1.y + t * l1.dy };
+  return (isFinite(p.x) && isFinite(p.y)) ? p : null;
+}
+// ===== 3-C: 标签与绘图工具 =====
+function drawSegment(p1, p2, color, isDashed, width) {
+  if (!p1 || !p2) return;
+  ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
+  ctx.setLineDash(isDashed ? [5, 5] : []);
+  ctx.strokeStyle = color; ctx.lineWidth = width || 1.5; ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+var labelQueue = [], labelBoxes = [], labelObstacles = [];
+var VIEW = { x0: 0, y0: 0, w: W, h: H };
+
+function beginLabels() { labelQueue = []; labelBoxes = []; labelObstacles = []; }
+function addObstacle(pt, half) {
+  if (!pt) return;
+  labelObstacles.push({ x: pt.x - half, y: pt.y - half, w: half * 2, h: half * 2 });
+}
+function addLabel(pt, text, color, prefDx, prefDy, font) {
+  if (!pt) return;
+  var f = font || 'bold 14px sans-serif';
+  var mm = /(\d+(?:\.\d+)?)px/.exec(f);
+  var size = mm ? parseFloat(mm[1]) : 14;
+  labelQueue.push({
+    x: pt.x, y: pt.y, text: text, color: color,
+    prefDx: (prefDx === undefined ? 9 : prefDx),
+    prefDy: (prefDy === undefined ? -9 : prefDy),
+    font: f, size: size
+  });
+}
+function overlapArea(a, b) {
+  var ix = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+  var iy = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  return ix * iy;
+}
+function labelScore(box) {
+  var s = 0, i;
+  for (i = 0; i < labelBoxes.length; i++) {
+    var o = overlapArea(box, labelBoxes[i]);
+    if (o > 0) s += 1e6 + o * 100;
+  }
+  for (i = 0; i < labelObstacles.length; i++) {
+    if (overlapArea(box, labelObstacles[i]) > 0) s += 2e5;
+  }
+  var m = 1, out = 0;
+  if (box.x < VIEW.x0 + m) out += (VIEW.x0 + m - box.x);
+  if (box.y < VIEW.y0 + m) out += (VIEW.y0 + m - box.y);
+  if (box.x + box.w > VIEW.x0 + VIEW.w - m) out += (box.x + box.w - (VIEW.x0 + VIEW.w - m));
+  if (box.y + box.h > VIEW.y0 + VIEW.h - m) out += (box.y + box.h - (VIEW.y0 + VIEW.h - m));
+  s += out * 500;
+  return s;
+}
+function makeCandidates(L, w, h) {
+  var list = [];
+  list.push({ x: L.x + L.prefDx, y: L.y + L.prefDy - h });
+  var dirs = [
+    [1, -1], [1, 1], [-1, -1], [-1, 1],
+    [1, -0.15], [-1, -0.15], [0.15, -1], [-0.15, -1],
+    [0.15, 1], [-0.15, 1], [1, 0.35], [-1, 0.35],
+    [0, -1], [0, 1], [1, 0], [-1, 0]
+  ];
+  var dists = [16, 24, 34, 46, 60, 78, 100, 130];
+  for (var d = 0; d < dists.length; d++) {
+    for (var k = 0; k < dirs.length; k++) {
+      var len = Math.hypot(dirs[k][0], dirs[k][1]) || 1;
+      var cx = L.x + dirs[k][0] / len * dists[d];
+      var cy = L.y + dirs[k][1] / len * dists[d];
+      list.push({ x: cx - w / 2, y: cy - h / 2 });
+    }
+  }
+  return list;
+}
+function drawLabels() {
+  for (var i = 0; i < labelQueue.length; i++) {
+    var L = labelQueue[i];
+    ctx.font = L.font;
+    var tw = ctx.measureText(L.text).width;
+    var th = L.size;
+    var cands = makeCandidates(L, tw, th);
+    var best = null, bestScore = Infinity;
+    for (var c = 0; c < cands.length; c++) {
+      var box = { x: cands[c].x, y: cands[c].y, w: tw, h: th };
+      var sc = labelScore(box) + c * 15;
+      if (sc < bestScore) { bestScore = sc; best = box; }
+    }
+    best.x = Math.max(VIEW.x0 + 1, Math.min(best.x, VIEW.x0 + VIEW.w - best.w - 1));
+    best.y = Math.max(VIEW.y0 + 1, Math.min(best.y, VIEW.y0 + VIEW.h - best.h - 1));
+    var nx = Math.max(best.x, Math.min(L.x, best.x + best.w));
+    var ny = Math.max(best.y, Math.min(L.y, best.y + best.h));
+    if (Math.hypot(nx - L.x, ny - L.y) > 20) {
+      ctx.save(); ctx.beginPath(); ctx.moveTo(L.x, L.y); ctx.lineTo(nx, ny);
+      ctx.strokeStyle = 'rgba(200,200,230,0.28)'; ctx.lineWidth = 1;
+      ctx.setLineDash([2, 3]); ctx.stroke(); ctx.restore();
+    }
+    ctx.fillStyle = L.color; ctx.font = L.font; ctx.textBaseline = 'alphabetic';
+    ctx.fillText(L.text, best.x, best.y + L.size * 0.8 + 1);
+    labelBoxes.push(best);
+  }
+}
+function clipSegmentToRect(x1, y1, x2, y2, rx0, ry0, rx1, ry1) {
+  var dx = x2 - x1, dy = y2 - y1;
+  var t0 = 0, t1 = 1;
+  var p = [-dx, dx, -dy, dy];
+  var q = [x1 - rx0, rx1 - x1, y1 - ry0, ry1 - y1];
+  for (var i = 0; i < 4; i++) {
+    if (Math.abs(p[i]) < 1e-12) {
+      if (q[i] < 0) return null;
+    } else {
+      var r = q[i] / p[i];
+      if (p[i] < 0) {
+        if (r > t1) return null;
+        if (r > t0) t0 = r;
+      } else {
+        if (r < t0) return null;
+        if (r < t1) t1 = r;
+      }
+    }
+  }
+  return { x1: x1 + t0 * dx, y1: y1 + t0 * dy, x2: x1 + t1 * dx, y2: y1 + t1 * dy };
+}
+  // ===== 3-D: 主绘制与动画 =====
+  function draw() {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    ctx.translate(W / 2, H / 2);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-W / 2, -H / 2);
+    VIEW.x0 = W / 2 - W / (2 * zoom);
+    VIEW.y0 = H / 2 - H / (2 * zoom);
+    VIEW.w = W / zoom; VIEW.h = H / zoom;
+    beginLabels();
+    var pLine = updateGeometry();
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+    ctx.lineWidth = 1 / zoom;
+    for (var x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (var y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+    ctx.save();
+    ctx.translate(O.x, O.y);
+    ctx.scale(1, Math.max(0.01, semiB / semiA));
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(1, semiA), 0, Math.PI * 2);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+    ctx.lineWidth = 2; ctx.stroke();
+
+    ctx.beginPath(); ctx.arc(O.x, O.y, 3, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fill();
+
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = 'rgba(233,69,96,0.2)';
+    ctx.beginPath(); ctx.moveTo(O.x, O.y); ctx.lineTo(P.x, P.y); ctx.stroke();
+    ctx.restore();
+
+    var baseAngle = Math.atan2(O.y - P.y, O.x - P.x);
+    var rad1 = ang1 * Math.PI / 180, rad2 = ang2 * Math.PI / 180;
+    var dx1 = Math.cos(baseAngle - rad1), dy1 = Math.sin(baseAngle - rad1);
+    var dx2 = Math.cos(baseAngle + rad2), dy2 = Math.sin(baseAngle + rad2);
+    var isLimit1 = !!(pOutside && tanLeft && Math.abs(ang1 - maxLeftDeg) < 0.01);
+    var isLimit2 = !!(pOutside && tanRight && Math.abs(ang2 - maxRightDeg) < 0.01);
+    var bothTangent = isLimit1 && isLimit2;
+
+    if (polar) {
+      ctx.save();
+      ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = 'rgba(123,140,255,0.8)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(pLine.px1, pLine.py1);
+      ctx.lineTo(pLine.px2, pLine.py2);
+      ctx.stroke();
+      ctx.restore();
+      var vp = clipSegmentToRect(pLine.px1, pLine.py1, pLine.px2, pLine.py2,
+                                 VIEW.x0 + 6, VIEW.y0 + 6,
+                                 VIEW.x0 + VIEW.w - 6, VIEW.y0 + VIEW.h - 6);
+      if (vp) {
+        var ax2 = (vp.x1 + vp.x2) / 2 - polar.dy * 18;
+        var ay2 = (vp.y1 + vp.y2) / 2 + polar.dx * 18;
+        addLabel({ x: ax2, y: ay2 },
+                 bothTangent ? '极线 = 切点弦' : '极线',
+                 'rgba(150,165,255,0.95)', 8, -8, '14px sans-serif');
+      }
+    }
+
+    var pts1 = isLimit1 ? [tanLeft, { x: tanLeft.x, y: tanLeft.y }]
+                        : getIntersections(P.x, P.y, dx1, dy1);
+    var pts2 = isLimit2 ? [tanRight, { x: tanRight.x, y: tanRight.y }]
+                        : getIntersections(P.x, P.y, dx2, dy2);
+    var A = null, B = null, C = null, D = null, M = null, N = null, K = null;
+
+    if (pts1 && pts2) {
+      A = pts1[0]; B = pts1[1]; C = pts2[0]; D = pts2[1];
+      var drawnDots = [];
+      var dotOnce = function(pt, color, r) {
+        if (!pt) return;
+        for (var i = 0; i < drawnDots.length; i++) {
+          if (Math.hypot(pt.x - drawnDots[i].x, pt.y - drawnDots[i].y) < 0.8) return;
+        }
+        drawnDots.push(pt);
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = color; ctx.fill();
+      };
+
+      if (bothTangent) {
+        A = tanLeft; B = tanLeft; C = tanRight; D = tanRight;
+        drawSegment(P, tanLeft, 'rgba(78,204,163,0.9)', false, 1.6);
+        drawSegment(P, tanRight, 'rgba(78,204,163,0.9)', false, 1.6);
+        drawSegment(tanLeft, tanRight, '#f9c74f', false, 2.2);
+        dotOnce(tanLeft, '#f9c74f', 6.5);
+        dotOnce(tanRight, '#f9c74f', 6.5);
+        addObstacle(tanLeft, 8); addObstacle(tanRight, 8);
+        addLabel(tanLeft, 'A,B', '#f9c74f', 9, -9);
+        addLabel(tanRight, 'C,D', '#f9c74f', 9, -9);
+        addLabel(P, 'M', '#ff9f43', 9, -9);
+      } else {
+        M = lineIntersect(makeLine(A, B), makeLine(C, D));
+        N = lineIntersect(makeLine(A, C), makeLine(B, D));
+        K = lineIntersect(makeLine(A, D), makeLine(B, C));
+        drawSegment(P, A, 'rgba(78,204,163,0.6)', true, 1.2);
+        drawSegment(P, C, 'rgba(78,204,163,0.6)', true, 1.2);
+        if (M) { drawSegment(A, M, 'rgba(255,159,67,0.5)', false, 1.2); drawSegment(C, M, 'rgba(255,159,67,0.5)', false, 1.2); }
+        if (N) { drawSegment(A, N, 'rgba(199,125,255,0.5)', false, 1.2); drawSegment(B, N, 'rgba(199,125,255,0.5)', false, 1.2); }
+        if (K) { drawSegment(A, K, 'rgba(0,210,211,0.6)', false, 1.2); drawSegment(D, K, 'rgba(0,210,211,0.6)', false, 1.2); drawSegment(B, K, 'rgba(0,210,211,0.6)', false, 1.2); drawSegment(C, K, 'rgba(0,210,211,0.6)', false, 1.2); }
+        drawSegment(A, B, '#f9c74f', false, 1.5);
+        drawSegment(C, D, '#f9c74f', false, 1.5);
+        drawSegment(A, C, '#f9c74f', false, 1.5);
+        drawSegment(B, D, '#f9c74f', false, 1.5);
+        drawSegment(A, D, '#f9c74f', false, 1.5);
+        drawSegment(B, C, '#f9c74f', false, 1.5);
+        var nearAB = Math.hypot(A.x - B.x, A.y - B.y) < 1.0;
+        var nearCD = Math.hypot(C.x - D.x, C.y - D.y) < 1.0;
+        if (nearAB) {
+          dotOnce(A, '#f9c74f', 6); addObstacle(A, 7); addLabel(A, 'A,B', '#f9c74f', 9, -9);
+        } else {
+          dotOnce(A, '#f9c74f', 5); addObstacle(A, 6); addLabel(A, 'A', '#f9c74f', 8, -8);
+          dotOnce(B, '#f9c74f', 5); addObstacle(B, 6); addLabel(B, 'B', '#f9c74f', 8, -8);
+        }
+        if (nearCD) {
+          dotOnce(C, '#f9c74f', 6); addObstacle(C, 7); addLabel(C, 'C,D', '#f9c74f', 9, -9);
+        } else {
+          dotOnce(C, '#f9c74f', 5); addObstacle(C, 6); addLabel(C, 'C', '#f9c74f', 8, -8);
+          dotOnce(D, '#f9c74f', 5); addObstacle(D, 6); addLabel(D, 'D', '#f9c74f', 8, -8);
+        }
+        if (M) { dotOnce(M, '#ff9f43', 6); addObstacle(M, 7); addLabel(M, 'M', '#ff9f43', 9, -9); }
+        if (N) { dotOnce(N, '#c77dff', 6); addObstacle(N, 7); addLabel(N, 'N', '#c77dff', 9, 9); }
+        if (K) { dotOnce(K, '#00d2d3', 6); addObstacle(K, 7); addLabel(K, 'K', '#00d2d3', 9, 9); }
+      }
+    }
+
+    ctx.beginPath(); ctx.arc(P.x, P.y, 8, 0, Math.PI * 2);
+    ctx.fillStyle = '#e94560'; ctx.fill();
+    ctx.beginPath(); ctx.arc(P.x, P.y, 12, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(233,69,96,0.4)'; ctx.lineWidth = 2; ctx.stroke();
+    addObstacle(P, 12);
+    addLabel(P, 'P', '#e94560', 14, 5, 'bold 16px sans-serif');
+    drawLabels();
+    ctx.restore();
+
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.fillStyle = 'rgba(180,180,220,0.6)';
+    ctx.font = (W < 520 ? '11px' : '13px') + ' monospace';
+    var stateStr = pOutside ? '外' : '内';
+    var info1 = 'OP = ' + dOP.toFixed(0) + '   a = ' + semiA.toFixed(0) +
+                '   b = ' + semiB.toFixed(0) + '   P 在' + stateStr;
+    var info2;
+    if (bothTangent) info2 = '两侧相切：切点弦即极线（N、K 退化）';
+    else if (pOutside) info2 = '左极限 ' + maxLeftDeg.toFixed(2) + '°   右极限 ' + maxRightDeg.toFixed(2) + '°';
+    else info2 = '无限制 (180°)';
+    ctx.fillText(info1, 14, H - 28);
+    ctx.fillText(info2, 14, H - 12);
+  }
+
+  function animate(time) {
+    if (!isAnimating) return;
+    if (!animStartTime) animStartTime = time;
+    var elapsed = (time - animStartTime) / 1000;
+    var phase = elapsed * 1.2;
+    ang1 = maxLeftDeg * (0.5 - 0.5 * Math.cos(phase));
+    ang2 = maxRightDeg * (0.5 - 0.5 * Math.cos(phase + Math.PI / 2.5));
+    if (Math.abs(ang1 - ang2) < 0.1) ang2 = Math.min(maxRightDeg, ang2 + 0.5);
+    slider1.value = ang1; slider2.value = ang2;
+    val1.textContent = ang1.toFixed(2) + '°';
+    val2.textContent = ang2.toFixed(2) + '°';
+    draw();
+    requestAnimationFrame(animate);
+  }
+
+  layout(false);
+  draw();
+})();
+</script>
+</body>
+</html>
